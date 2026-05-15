@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <link rel="manifest" href="manifest.json">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registro Straordinari Pro</title>
+    <style>
+        :root { --p: #007bff; --bg: #f8f9fa; --txt: #333; --success: #28a745; }
+        body { font-family: sans-serif; background: var(--bg); color: var(--txt); margin: 0; padding: 0; }
+        
+        /* Menu di Navigazione Principale */
+        .nav-menu { display: flex; background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,0.1); position: sticky; top: 0; z-index: 100; }
+        .nav-item { flex: 1; text-align: center; padding: 15px 10px; font-weight: bold; cursor: pointer; color: #666; border-bottom: 3px solid transparent; font-size: 15px; }
+        .nav-item.active { color: var(--p); border-bottom: 3px solid var(--p); background: #f0f7ff; }
+
+        .container { padding: 12px; }
+        .page { display: none; }
+        .page.active { display: block; }
+
+        h3 { margin-top: 0; color: #111; border-bottom: 2px solid #eee; padding-bottom: 5px; font-size: 16px; }
+        h4 { margin: 5px 0 10px 0; color: var(--p); font-size: 15px; border-bottom: 1px dashed #ccc; padding-bottom: 3px; }
+        .card { background: white; padding: 15px; margin-bottom: 15px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .form-group { margin-bottom: 12px; }
+        label { display: block; font-weight: bold; margin-bottom: 5px; font-size: 13px; color: #555; }
+        .giorno-testo { display: inline-block; font-size: 13px; color: var(--p); background: #e7f1ff; padding: 3px 8px; border-radius: 4px; margin-top: 5px; font-weight: bold; }
+        input, select { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; font-size: 16px; background: #fff; }
+        
+        .save-btn { width: 100%; background: var(--success); color: white; border: none; padding: 14px; border-radius: 4px; font-size: 16px; cursor: pointer; font-weight: bold; margin-top: 10px; }
+        .save-btn:hover { background: #218838; }
+        
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background: #eee; }
+        .totale-riga { background: #e2f0d9; font-weight: bold; color: #385723; font-size: 14px; }
+        
+        .delete-btn { background: #dc3545; color: white; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; }
+        .grid-blocks { display: grid; grid-template-columns: 1fr; gap: 15px; }
+        @media(min-width: 600px) { .grid-blocks { grid-template-columns: 1fr 1fr; } }
+        .sub-block { background: #fcfcfc; border: 1px solid #eaeaea; padding: 12px; border-radius: 6px; }
+        .disattivato { opacity: 0.5; pointer-events: none; background: #f0f0f0; }
+    </style>
+</head>
+<script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js')
+      .then(() => console.log('Service Worker Registrato!'))
+      .catch(err => console.log('Errore:', err));
+  }
+</script>
+<body>
+
+    <!-- MENÙ DI NAVIGAZIONE COMPATTO -->
+    <div class="nav-menu">
+        <div class="nav-item active" onclick="cambiaPagina('inserimento', this)">✍️ Inserimento</div>
+        <div class="nav-item" onclick="cambiaPagina('riepilogo', this)">📊 Riepilogo Ore</div>
+    </div>
+
+    <div class="container">
+        
+        <!-- ================= PAGINA 1: INSERIMENTO ================= -->
+        <div id="page_inserimento" class="page active">
+            <div class="card">
+                <h3>Registrazione Uscite Sere</h3>
+                
+                <div class="form-group" style="margin-bottom: 15px;">
+                    <label>Data di Riferimento</label>
+                    <input type="date" id="data_inserimento" onchange="aggiornaGiornoSettimana()">
+                    <span id="giorno_settimana_etichetta" class="giorno-testo"></span>
+                </div>
+
+                <div class="grid-blocks">
+                    <!-- BLOCCO RUGGERO -->
+                    <div class="sub-block" id="blocco_Ruggero">
+                        <h4>Ruggero</h4>
+                        <div class="form-group">
+                            <label>Turno</label>
+                            <select id="turno_Ruggero" onchange="gestisciCambioTurno('Ruggero')">
+                                <option value="1">1 (Uscita 15:00)</option>
+                                <option value="G" selected>G (Uscita 17:30)</option>
+                                <option value="GV">GV (Uscita 14:30)</option>
+                                <option value="Riposo">Riposo (Nessun conteggio)</option>
+                            </select>
+                        </div>
+                        <div class="form-group" id="grp_prevista_Ruggero">
+                            <label>Uscita Prevista (Modificabile)</label>
+                            <input type="time" id="prevista_Ruggero" value="17:30">
+                        </div>
+                        <div class="form-group" id="grp_effettiva_Ruggero">
+                            <label>Uscita Effettiva</label>
+                            <input type="time" id="effettiva_Ruggero">
+                        </div>
+                    </div>
+
+                    <!-- BLOCCO GIANFRANCO -->
+                    <div class="sub-block" id="blocco_Gianfranco">
+                        <h4>Gianfranco</h4>
+                        <div class="form-group">
+                            <label>Turno</label>
+                            <select id="turno_Gianfranco" onchange="gestisciCambioTurno('Gianfranco')">
+                                <option value="1">1 (Uscita 15:00)</option>
+                                <option value="G" selected>G (Uscita 17:30)</option>
+                                <option value="GV">GV (Uscita 14:30)</option>
+                                <option value="Riposo">Riposo (Nessun conteggio)</option>
+                            </select>
+                        </div>
+                        <div class="form-group" id="grp_prevista_Gianfranco">
+                            <label>Uscita Prevista (Modificabile)</label>
+                            <input type="time" id="prevista_Gianfranco" value="17:30">
+                        </div>
+                        <div class="form-group" id="grp_effettiva_Gianfranco">
+                            <label>Uscita Effettiva</label>
+                            <input type="time" id="effettiva_Gianfranco">
+                        </div>
+                    </div>
+                </div>
+                
+                <button class="save-btn" onclick="salvaTutto()">Salva Dati di Stasera</button>
+            </div>
+        </div>
+
+        <!-- ================= PAGINA 2: RIEPILOGO SEPARATO ================= -->
+        <div id="page_riepilogo" class="page">
+            
+            <!-- TABELLA RUGGERO -->
+            <div class="card">
+                <h3 style="color: #0056b3;">Tabella Riepilogo: RUGGERO</h3>
+                <div style="overflow-x:auto;">
+                    <table id="tabella_Ruggero">
+                        <thead>
+                            <tr>
+                                <th>Data</th>
+                                <th>Turno</th>
+                                <th>Ora Prevista</th>
+                                <th>Ora Effettiva</th>
+                                <th>Straordinario</th>
+                                <th>Az.</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- TABELLA GIANFRANCO -->
+            <div class="card">
+                <h3 style="color: #cc6600;">Tabella Riepilogo: GIANFRANCO</h3>
+                <div style="overflow-x:auto;">
+                    <table id="tabella_Gianfranco">
+                        <thead>
+                            <tr>
+                                <th>Data</th>
+                                <th>Turno</th>
+                                <th>Ora Prevista</th>
+                                <th>Ora Effettiva</th>
+                                <th>Straordinario</th>
+                                <th>Az.</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+    <script>
+        const nomiGiorni = ["Domenica", "Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato"];
+        
+        // Caricamento del database interno del telefono
+        document.getElementById('data_inserimento').valueAsDate = new Date();
+        let registro = JSON.parse(localStorage.getItem('registro_multifunzione')) || [];
+        
+        aggiornaGiornoSettimana();
+        aggiornaTabelleRiepilogo();
+
+        // Sistema di navigazione tra le schede menu
+        function cambiaPagina(idPagina, elementoTab) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(t => t.classList.remove('active'));
+            
+            document.getElementById(`page_${idPagina}`).classList.add('active');
+            elementoTab.classList.add('active');
+
+            if(idPagina === 'riepilogo') {
+                aggiornaTabelleRiepilogo();
+            }
+        }
+
+        function aggiornaGiornoSettimana() {
+            const dataIn = document.getElementById('data_inserimento').value;
+            if (!dataIn) return;
+            const dataOggetto = new Date(dataIn);
+            document.getElementById('giorno_settimana_etichetta').innerText = nomiGiorni[dataOggetto.getDay()];
+        }
+
+        function gestisciCambioTurno(dipendente) {
+            const turno = document.getElementById(`turno_${dipendente}`).value;
+            const campoPrevista = document.getElementById(`prevista_${dipendente}`);
+            const grpPrevista = document.getElementById(`grp_prevista_${dipendente}`);
+            const grpEffettiva = document.getElementById(`grp_effettiva_${dipendente}`);
+
+            if (turno === "Riposo") {
+                grpPrevista.classList.add('disattivato');
+                grpEffettiva.classList.add('disattivato');
+                campoPrevista.value = "";
+                document.getElementById(`effettiva_${dipendente}`).value = "";
+            } else {
+                grpPrevista.classList.remove('disattivato');
+                grpEffettiva.classList.remove('disattivato');
+                if (turno === "1") campoPrevista.value = "15:00";
+                if (turno === "G") campoPrevista.value = "17:30";
+                if (turno === "GV") campoPrevista.value = "14:30";
+            }
+        }
+
+        function calcolaDatiDipendente(dipendente, dataFormattata) {
+            const turno = document.getElementById(`turno_${dipendente}`).value;
+            if (turno === "Riposo") return null;
+
+            const prevista = document.getElementById(`prevista_${dipendente}`).value;
+            const effettiva = document.getElementById(`effettiva_${dipendente}`).value;
+
+            if (!prevista || !effettiva) return "errore";
+
+            const [hEff, mEff] = effettiva.split(':').map(Number);
+            const [hPre, mPre] = prevista.split(':').map(Number);
+            
+            const minutiEffettivi = hEff * 60 + mEff;
+            const minutesPrevisti = hPre * 60 + mPre;
+            let differenzaMinuti = minutiEffettivi - minutesPrevisti;
+
+            if (differenzaMinuti < 0) differenzaMinuti = 0;
+
+            return {
+                id: Date.now() + (dipendente === "Gianfranco" ? 1 : 0),
+                data: dataFormattata,
+                chi: dipendente,
+                turno: turno,
+                prevista: prevista,
+                uscita: effettiva,
+                minutiExtra: differenzaMinuti // Salviamo i minuti per fare la somma matematica corretta dopo
+            };
+        }
+
+        function salvaTutto() {
+            const dataIn = document.getElementById('data_inserimento').value;
+            if (!dataIn) { alert("Seleziona una data valida."); return; }
+
+            const dOggetto = new Date(dataIn);
+            const giornoNomeBreve = nomiGiorni[dOggetto.getDay()].substring(0, 3);
+            const dataFormattata = `${giornoNomeBreve} ${dataIn.split('-').reverse().join('/')}`;
+
+            const recordRuggero = calcolaDatiDipendente("Ruggero", dataFormattata);
+            const recordGianfranco = calcolaDatiDipendente("Gianfranco", dataFormattata);
+
+            if (recordRuggero === "errore" || recordGianfranco === "errore") {
+                alert("Compila gli orari di uscita per tutti i dipendenti attivi.");
+                return;
+            }
+
+            if (recordRuggero) registro.push(recordRuggero);
+            if (recordGianfranco) registro.push(recordGianfranco);
+
+            localStorage.setItem('registro_multifunzione', JSON.stringify(registro));
+            
+            document.getElementById('effettiva_Ruggero').value = '';
+            document.getElementById('effettiva_Gianfranco').value = '';
+            
+            alert("Dati salvati correttamente nello storico!");
+            aggiornaTabelleRiepilogo();
+        }
+
+        function cancellaRecord(id) {
+            if (confirm("Vuoi eliminare questa riga dallo storico?")) {
+                registro = registro.filter(item => item.id !== id);
+                localStorage.setItem('registro_multifunzione', JSON.stringify(registro));
+                aggiornaTabelleRiepilogo();
+            }
+        }
+
+        // Funzione per rigenerare visivamente le tabelle e fare i calcoli totali delle somme ore
+        function aggiornaTabelleRiepilogo() {
+            popolaTabellaPerDipendente("Ruggero");
+            popolaTabellaPerDipendente("Gianfranco");
+        }
+
+        function popolaTabellaPerDipendente(dipendente) {
+            const tbody = document.querySelector(`#tabella_${dipendente} tbody`);
+            tbody.innerHTML = '';
+
+            // Filtra solo i record di questo dipendente specifico
+            const filtrati = registro.filter(item => item.chi === dipendente);
+            let totaleMinutiSaturati = 0;
+
+            // Popola le righe del dipendente partendo dal record più recente
+            [...filtrati].reverse().forEach(item => {
+                totaleMinutiSaturati += item.minutiExtra;
+                
+                const oreRiga = Math.floor(item.minutiExtra / 60);
+                const minRiga = item.minutiExtra % 60;
+                const stringaStraordinario = `${oreRiga}h ${minRiga < 10 ? '0' + minRiga : minRiga}m`;
+
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${item.data}</td>
+                    <td><b>${item.turno}</b></td>
+                    <td>${item.prevista}</td>
+                    <td>${item.uscita}</td>
+                    <td><strong>${stringaStraordinario}</strong></td>
+                    <td><button class="delete-btn" onclick="cancellaRecord(${item.id})">X</button></td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            // Calcolo matematico globale del totale ore per la riga finale
+            const oreTotaliovali = Math.floor(totaleMinutiSaturati / 60);
+            const minutiTotaliovali = totaleMinutiSaturati % 60;
+            const stringaTotaleFinale = `${oreTotaliovali} ore e ${minutiTotaliovali < 10 ? '0' + minutiTotaliovali : minutiTotaliovali} minuti`;
+
+            // Aggiunta riga di riepilogo "Totale" in fondo alla tabella
+            const rigaTotale = document.createElement('tr');
+            rigaTotale.className = 'totale-riga';
+            rigaTotale.innerHTML = `
+                <td colspan="4" style="text-align: right;">TOTALE STRAORDINARI ACCUMULATI:</td>
+                <td colspan="2"><strong>${stringaTotaleFinale}</strong></td>
+            `;
+            tbody.appendChild(rigaTotale);
+        }
+    </script>
+</body>
+</html>
